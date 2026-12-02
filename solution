@@ -1,0 +1,27 @@
+WITH loan_fees AS (
+    SELECT book_id,
+           CASE
+               WHEN days_kept <= 14 THEN 0
+               WHEN days_kept <= 21 THEN days_kept - 14
+               ELSE 7 + (days_kept - 21) * 2
+           END AS fee
+    FROM loans
+),
+book_stats AS (
+    SELECT b.title,
+           b.genre,
+           COUNT(f.book_id) AS times_borrowed,
+           COUNT(CASE WHEN f.fee > 0 THEN 1 END) AS late_loans,
+           COALESCE(SUM(f.fee), 0) AS total_fees
+    FROM books b
+    LEFT JOIN loan_fees f ON f.book_id = b.book_id
+    GROUP BY b.book_id, b.title, b.genre
+)
+SELECT title,
+       genre,
+       times_borrowed,
+       late_loans,
+       total_fees,
+       RANK() OVER (ORDER BY total_fees DESC) AS fee_rank
+FROM book_stats
+ORDER BY total_fees DESC, times_borrowed DESC, title;
